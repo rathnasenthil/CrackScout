@@ -93,9 +93,9 @@ class InventoryAndFormulaTests(unittest.TestCase):
             fn=4,
             precision=None,
             recall=0.0,
-            f1=None,
+            f1=0.0,
             iou=0.0,
-            zero_denominator="undefined:precision+f1",
+            zero_denominator="undefined:precision",
         )
         altered = dict(consistent)
         altered["precision"] = 1.0
@@ -106,7 +106,7 @@ class InventoryAndFormulaTests(unittest.TestCase):
         found = empty_predictions([consistent])
         self.assertEqual(len(found), 1)
         self.assertIsNone(found[0]["precision"])
-        self.assertIsNone(found[0]["f1"])
+        self.assertEqual(found[0]["f1"], 0.0)
         self.assertEqual(found[0]["recall"], 0.0)
 
     def test_lowest_f1_ignores_undefined_scores(self) -> None:

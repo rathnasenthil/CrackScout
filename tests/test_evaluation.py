@@ -61,7 +61,7 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(scores["f1"], 0.0)
         self.assertEqual(scores["iou"], 0.0)
 
-    def test_empty_prediction_leaves_precision_blank(self) -> None:
+    def test_empty_prediction_sets_f1_and_iou_to_zero(self) -> None:
         ground_truth = _mask([[255, 0, 0, 0]])
         prediction = _mask([[0, 0, 0, 0]])
         counts = binary_counts(ground_truth, prediction)
@@ -70,17 +70,29 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(counts["pred_crack_pixels"], 0)
         self.assertIsNone(scores["precision"])
         self.assertEqual(scores["recall"], 0.0)
-        self.assertIsNone(scores["f1"])
+        self.assertEqual(scores["f1"], 0.0)
         self.assertEqual(scores["iou"], 0.0)
         self.assertIn("precision", str(scores["zero_denominator"]))
 
-    def test_both_empty_is_agreement(self) -> None:
+    def test_both_empty_sets_f1_and_iou_to_zero(self) -> None:
         blank = np.zeros((3, 3), dtype=np.uint8)
         counts = binary_counts(blank, blank.copy())
         scores = scores_from_counts(counts["tp"], counts["fp"], counts["fn"])
         self.assertEqual(scores["zero_denominator"], "both_empty")
-        self.assertEqual(scores["precision"], 1.0)
-        self.assertEqual(scores["iou"], 1.0)
+        self.assertIsNone(scores["precision"])
+        self.assertIsNone(scores["recall"])
+        self.assertEqual(scores["f1"], 0.0)
+        self.assertEqual(scores["iou"], 0.0)
+
+    def test_empty_ground_truth_leaves_recall_undefined(self) -> None:
+        ground_truth = _mask([[0, 0, 0, 0]])
+        prediction = _mask([[255, 0, 0, 0]])
+        counts = binary_counts(ground_truth, prediction)
+        scores = scores_from_counts(counts["tp"], counts["fp"], counts["fn"])
+        self.assertEqual(scores["precision"], 0.0)
+        self.assertIsNone(scores["recall"])
+        self.assertEqual(scores["f1"], 0.0)
+        self.assertEqual(scores["iou"], 0.0)
 
     def test_inverted_prediction_is_not_repaired(self) -> None:
         ground_truth = _mask([[255, 0], [0, 0]])
@@ -122,7 +134,7 @@ class AggregateTests(unittest.TestCase):
                 "pred_crack_pixels": 0,
                 "precision": None,
                 "recall": 0.0,
-                "f1": None,
+                "f1": 0.0,
                 "iou": 0.0,
             },
         ]
@@ -130,10 +142,11 @@ class AggregateTests(unittest.TestCase):
         self.assertEqual(stats["undefined_precision"], 1)
         self.assertEqual(stats["macro_precision"], 1.0)
         self.assertAlmostEqual(float(stats["macro_recall"]), 0.5)
-        self.assertEqual(stats["macro_f1"], 1.0)
+        self.assertAlmostEqual(float(stats["macro_f1"]), 0.5)
         self.assertAlmostEqual(float(stats["micro_precision"]), 1.0)
         self.assertAlmostEqual(float(stats["micro_recall"]), 0.5)
         self.assertAlmostEqual(float(stats["micro_iou"]), 0.5)
+        self.assertAlmostEqual(float(stats["micro_f1"]), 2.0 / 3.0)
 
 
 class EvaluationRunTests(unittest.TestCase):

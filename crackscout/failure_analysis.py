@@ -211,8 +211,8 @@ def formula_mismatches(rows: list[dict[str, object]]) -> list[str]:
 def empty_predictions(rows: list[dict[str, object]]) -> list[dict[str, object]]:
     """Rows where the ground truth has cracks and the prediction has none.
 
-    Precision and F1 are undefined in this case. This list does not replace
-    those blanks with a score.
+    Under the CS-007 convention, F1 and IoU are 0 and precision is undefined.
+    Historical CS-003 CSVs may still store a blank F1 for these rows.
     """
     found = []
     for row in rows:

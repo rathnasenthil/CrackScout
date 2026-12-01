@@ -31,22 +31,22 @@ EVALUATION_METHODS = ("otsu", "adaptive", "blackhat")
 METRIC_NAMES = ("precision", "recall", "f1", "iou")
 
 METRIC_NOTES = """\
-Metric definitions (foreground = 255, background = 0):
+Metric definitions (foreground = 255, background = 0); CS-007 convention:
 - tp: pixels where the ground truth and the prediction are both 255
 - fp: pixels predicted 255 where the ground truth is 0
 - fn: pixels left 0 where the ground truth is 255
-- precision = tp / (tp + fp)
-- recall = tp / (tp + fn)
-- F1 = 2 * precision * recall / (precision + recall)
-- IoU = tp / (tp + fp + fn)
-Zero denominators:
-- both_empty (tp = fp = fn = 0): precision, recall, F1, and IoU are 1
-- otherwise a zero denominator leaves that score blank, not 0
-- precision and recall both defined and both 0: F1 is 0
+- precision = tp / (tp + fp); undefined when tp + fp = 0
+- recall = tp / (tp + fn); undefined when tp + fn = 0 (empty ground truth)
+- F1 = 2tp / (2tp + fp + fn); F1 = 0 when the denominator is zero
+- IoU = tp / (tp + fp + fn); IoU = 0 when the union is empty
+- empty prediction with ground-truth cracks: F1 = 0, IoU = 0
+- both_empty (tp = fp = fn = 0): F1 = 0, IoU = 0; precision and recall undefined
 Macro means skip blank scores and count those images as undefined.
 Micro scores pool tp, fp, and fn across images with status ok, then use the same rules.
 Ground-truth masks are not resized, inverted, or rewritten.
 Prediction foreground is 255, matching DeepCrack. Predictions are not inverted to improve a score.
+Historical CS-003 outputs under outputs/deepcrack_evaluation/ used an earlier
+both-empty and empty-prediction convention; those files were not rewritten.
 """
 
 

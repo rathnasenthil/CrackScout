@@ -3,19 +3,21 @@
 Foreground is 255 and background is 0, the same encoding as DeepCrack.
 These functions do not change the arrays they receive.
 
-Zero-denominator convention:
+CS-007 scoring convention (Phase 1 repair):
 
-- If the ground truth and the prediction are both empty (tp = fp = fn = 0),
-  precision, recall, F1, and IoU are 1. The masks agree that there is no crack.
-  The row is marked both_empty.
-- Otherwise a denominator of zero leaves that score undefined (None).
-  An empty prediction with cracks in the ground truth leaves precision and F1
-  undefined, and sets recall and IoU to 0.
-  A prediction with no cracks in the ground truth leaves recall and F1
-  undefined, and sets precision and IoU to 0.
-- If precision and recall are both defined and both 0, F1 is 0.
-- Undefined scores are left blank in the CSV. Means skip them and the summary
-  counts how many images were skipped. They are not replaced with 0.
+- F1 = 2TP / (2TP + FP + FN). When the denominator is zero, F1 is 0.
+- IoU = TP / (TP + FP + FN). When the union is empty, IoU is 0.
+- Precision is undefined (None) when TP + FP = 0.
+- Recall is undefined (None) when TP + FN = 0 (empty ground truth).
+- Empty prediction with ground-truth cracks: F1 = 0, IoU = 0,
+  precision undefined, recall = 0.
+- Both masks empty: F1 = 0, IoU = 0, precision and recall undefined.
+  The row is marked both_empty. Historical CS-003 outputs used a different
+  both-empty convention (scores of 1); those files are left unchanged.
+
+Undefined scores stay blank in CSVs. Macro means skip them and report how
+many images were skipped. They are not replaced with 0 unless a documented
+aggregation policy requires it.
 """
 
 import numpy as np
@@ -52,40 +54,31 @@ def binary_counts(ground_truth: np.ndarray, prediction: np.ndarray) -> dict[str,
 
 def scores_from_counts(tp: int, fp: int, fn: int) -> dict[str, float | str | None]:
     """Turn pixel counts into precision, recall, F1, and IoU."""
-    if tp == 0 and fp == 0 and fn == 0:
-        return {
-            "precision": 1.0,
-            "recall": 1.0,
-            "f1": 1.0,
-            "iou": 1.0,
-            "zero_denominator": "both_empty",
-        }
-
-    precision = tp / (tp + fp) if (tp + fp) > 0 else None
-    recall = tp / (tp + fn) if (tp + fn) > 0 else None
-    if precision is None or recall is None:
-        f1 = None
-    elif precision + recall == 0:
-        f1 = 0.0
-    else:
-        f1 = (2.0 * precision * recall) / (precision + recall)
-    iou = tp / (tp + fp + fn) if (tp + fp + fn) > 0 else None
+    both_empty = tp == 0 and fp == 0 and fn == 0
+    f1_den = 2 * tp + fp + fn
+    f1 = 0.0 if f1_den == 0 else (2.0 * tp) / f1_den
+    union = tp + fp + fn
+    iou = 0.0 if union == 0 else tp / union
+    precision = None if (tp + fp) == 0 else tp / (tp + fp)
+    recall = None if (tp + fn) == 0 else tp / (tp + fn)
 
     undefined = []
     if precision is None:
         undefined.append("precision")
     if recall is None:
         undefined.append("recall")
-    if f1 is None:
-        undefined.append("f1")
-    if iou is None:
-        undefined.append("iou")
+    if both_empty:
+        zero_denominator = "both_empty"
+    elif not undefined:
+        zero_denominator = "none"
+    else:
+        zero_denominator = "undefined:" + "+".join(undefined)
     return {
         "precision": precision,
         "recall": recall,
         "f1": f1,
         "iou": iou,
-        "zero_denominator": "none" if not undefined else "undefined:" + "+".join(undefined),
+        "zero_denominator": zero_denominator,
     }
 
 
